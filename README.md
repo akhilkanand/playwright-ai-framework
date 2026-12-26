@@ -1,0 +1,76 @@
+# Playwright AI framework
+
+[![tests](https://github.com/akhilkanand/playwright-ai-framework/actions/workflows/tests.yml/badge.svg)](https://github.com/akhilkanand/playwright-ai-framework/actions/workflows/tests.yml)
+
+UI test automation in Playwright and TypeScript, with AI that explains failures.
+
+When a run fails, someone has to work out whether the app broke, the test is outdated, or the environment had a bad day. This framework does the first pass: it groups failures that share an error, sends the evidence to a language model, and writes a short report.
+
+## What the AI does
+
+**Failure triage.** After a failed run, `ai-report/triage.md` lists each distinct error with:
+
+- a category: product bug, test bug, flaky or environment
+- the likely cause, with evidence quoted from the error or the page
+- a next step, such as a locator that exists on the page
+- every test affected by it
+
+On GitHub Actions the same report appears on the run's summary page.
+
+**Coverage gaps.** `npm run ai:gaps -- <url>` compares a live page with the existing specs and suggests tests that are missing.
+
+## Quick start
+
+Needs Node.js 22.18 or later.
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+```
+
+The tests run against Playwright's public [TodoMVC demo](https://demo.playwright.dev/todomvc/). Set `BASE_URL` to use another copy of it.
+
+To see a triage report, run the tests that fail on purpose:
+
+```bash
+npm run demo:failures
+```
+
+This works without AI: failures are still grouped, just not explained.
+
+## Turn on the AI
+
+Any OpenAI-compatible endpoint that supports JSON schema output works. With [Ollama](https://ollama.com) it runs on your own machine, with no API key:
+
+```bash
+ollama pull qwen2.5:7b
+cp .env.example .env
+npm run demo:failures
+```
+
+On GitHub Actions, set the variables `AI_MODEL` and `AI_BASE_URL`, and the secret `AI_API_KEY`.
+
+## Design decisions
+
+- **AI never decides whether a test passes.** Assertions do. The AI only comments afterwards, and a run gives the same result if the AI is down.
+- **One request per distinct error.** Fifty tests broken by one locator cost one request, not fifty.
+- **The page is sent as an accessibility tree, not a screenshot.** It is small, readable as text, and shows the roles and names that good locators use.
+- **Replies are checked.** A reply that doesn't fit the expected format is dropped and the plain error is shown instead.
+- **Suggestions are not applied automatically.** A test that quietly rewrites its own locators can hide a real bug.
+
+**Privacy:** error messages, page text and test source go to the endpoint you configure. Use a local model if your pages contain sensitive data.
+
+## Layout
+
+```text
+tests/                     UI tests
+unit/                      tests for the triage logic, using a fake AI endpoint
+demo/                      tests that fail on purpose
+src/pages/                 page objects
+src/fixtures.ts            test setup
+src/ai/client.ts           AI endpoint client
+src/ai/triage.ts           grouping, prompt and report format
+src/ai/triage-reporter.ts  Playwright reporter that runs the triage
+src/ai/gaps.ts             coverage gap suggestions
+```

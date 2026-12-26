@@ -1,0 +1,23 @@
+{
+  "name": "playwright-ai-framework",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:unit": "playwright test --project=unit",
+    "test:ui": "playwright test --project=chromium",
+    "typecheck": "tsc",
+    "report": "playwright show-report",
+    "demo:failures": "playwright test --config=demo.config.ts",
+    "ai:gaps": "node src/ai/gaps.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
