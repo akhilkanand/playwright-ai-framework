@@ -51,6 +51,8 @@ npm run demo:failures
 
 On GitHub Actions, set the variables `AI_MODEL` and `AI_BASE_URL`, and the secret `AI_API_KEY`.
 
+**Not tested yet:** the AI part has only run against a fake endpoint in the tests, so the quality of a real model's explanations is unknown.
+
 ## Design decisions
 
 - **AI never decides whether a test passes.** Assertions do. The AI only comments afterwards, and a run gives the same result if the AI is down.
