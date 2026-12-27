@@ -59,6 +59,7 @@ On GitHub Actions, set the variables `AI_MODEL` and `AI_BASE_URL`, and the secre
 - **One request per distinct error.** Fifty tests broken by one locator cost one request, not fifty.
 - **The page is sent as an accessibility tree, not a screenshot.** It is small, readable as text, and shows the roles and names that good locators use.
 - **Replies are checked.** A reply that doesn't fit the expected format is dropped and the plain error is shown instead.
+- **Quotes are checked.** The model must copy its evidence from the test output. If the quote is not there, the report says so.
 - **Suggestions are not applied automatically.** A test that quietly rewrites its own locators can hide a real bug.
 
 **Privacy:** error messages, page text and test source go to the endpoint you configure. Use a local model if your pages contain sensitive data.

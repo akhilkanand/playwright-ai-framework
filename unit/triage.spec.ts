@@ -52,6 +52,13 @@ test('sends the evidence and returns the verdict', async () => {
   });
 });
 
+test('warns when the quoted evidence is not in the test output', () => {
+  const group = [failure('saves', '\u001b[31mTimeout\u001b[39m\n  waiting for Save')];
+  const report = (evidence: string) => toMarkdown(group, { category: 'test bug', cause: 'Old locator', evidence, fix: 'Use Save' });
+  for (const real of ['- button "Save"', '`Timeout waiting for Save`']) expect(report(real)).toContain('**Evidence:**');
+  for (const invented of ['- button "Submit"', '']) expect(report(invented)).toContain('not found in the test output');
+});
+
 test('rejects a reply with an unknown category', async () => {
   await withReply('{"category":"magic","cause":"","evidence":"","fix":""}', async () => {
     await expect(triage([failure('saves', 'boom')])).rejects.toThrow('expected format');
