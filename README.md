@@ -76,3 +76,7 @@ src/ai/triage.ts           grouping, prompt and report format
 src/ai/triage-reporter.ts  Playwright reporter that runs the triage
 src/ai/gaps.ts             coverage gap suggestions
 ```
+
+## Licence
+
+[MIT](LICENSE)
