@@ -38,17 +38,7 @@ export default class TriageReporter implements Reporter {
     const budget = AbortSignal.timeout(this.aiBudgetMs);
     // One at a time, because a local model handles one request at a time.
     for (const [index, group] of groupFailures(failures).entries()) {
-      let verdict: Verdict | undefined;
-      let note: string | undefined;
-      if (aiEnabled() && index >= maxAiCalls) note = `only the first ${maxAiCalls} errors are sent.`;
-      else if (aiEnabled()) {
-        try {
-          verdict = await triage(group, budget);
-        } catch (error) {
-          note = budget.aborted ? 'the AI took too long.' : 'the request failed, see the console output.';
-          console.warn(`AI triage skipped for "${group[0]!.title}": ${error}`);
-        }
-      }
+      const { verdict, note } = await explain(group, index, budget);
       sections.push(toMarkdown(group, verdict, note));
     }
 
@@ -60,15 +50,28 @@ export default class TriageReporter implements Reporter {
   }
 }
 
+/** The AI's verdict, or a note that says why there is none. */
+async function explain(group: Failure[], index: number, budget: AbortSignal): Promise<{ verdict?: Verdict; note?: string }> {
+  if (!aiEnabled()) return {};
+  if (index >= maxAiCalls) return { note: `only the first ${maxAiCalls} errors are sent.` };
+  try {
+    return { verdict: await triage(group, budget) };
+  } catch (error) {
+    console.warn(`AI triage skipped for "${group[0]!.title}": ${error}`);
+    return { note: budget.aborted ? 'the AI took too long.' : 'the request failed, see the console output.' };
+  }
+}
+
 function toFailure(test: TestCase): Failure {
+  const [_root, project, _file, ...titles] = test.titlePath();
   const result = test.results.findLast((r) => r.status !== 'passed');
   const context = result?.attachments.find((a) => a.name === 'error-context');
   return {
-    title: test.title,
+    title: [project, ...titles].filter(Boolean).join(' › '),
     location: `${relative(process.cwd(), test.location.file)}:${test.location.line}`,
     // A test timeout names the locator only in its second error, so keep them all.
     error: result?.errors.map((e) => e.message ?? e.value).join('\n\n') || `Test ended with status: ${result?.status ?? 'did not run'}`,
-    context: context?.body?.toString() ?? (context?.path ? readFileSync(context.path, 'utf8') : ''),
+    context: context?.path ? readFileSync(context.path, 'utf8') : '',
     passedOnRetry: test.outcome() === 'flaky',
   };
 }
