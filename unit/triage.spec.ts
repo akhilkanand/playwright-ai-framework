@@ -27,6 +27,16 @@ async function withReply(content: string, run: (requests: string[]) => Promise<v
   }
 }
 
+/** The text the AI gets for a failure. */
+async function promptFor(failed: Failure) {
+  let prompt = '';
+  await withReply('{"category":"test bug","cause":"","evidence":"","fix":""}', async (requests) => {
+    await triage([failed]);
+    prompt = JSON.parse(requests[0]!).messages[1].content;
+  });
+  return prompt;
+}
+
 test('groups failures that differ only in numbers, colours and call log', () => {
   const groups = groupFailures([
     failure('a', '\u001b[31mTimeout 5000ms\u001b[39m\nCall log:\n  - one'),
@@ -56,7 +66,32 @@ test('warns when the quoted evidence is not in the test output', () => {
   const group = [failure('saves', '\u001b[31mTimeout\u001b[39m\n  waiting for Save')];
   const report = (evidence: string) => toMarkdown(group, { category: 'test bug', cause: 'Old locator', evidence, fix: 'Use Save' });
   for (const real of ['- button "Save"', '`Timeout waiting for Save`']) expect(report(real)).toContain('**Evidence:**');
-  for (const invented of ['- button "Submit"', '']) expect(report(invented)).toContain('not found in the test output');
+  expect(report('- button "Submit"')).toContain('not found in the test output');
+  for (const trivial of ['', 'a', 'Timeout']) expect(report(trivial)).toContain('too short to prove anything');
+});
+
+test('sends both ends of a long page and the failing line, without the instructions Playwright adds', async () => {
+  const links = Array.from({ length: 400 }, (_, i) => `- link "Menu ${i}" [ref=e${i}] [cursor=pointer]`).join('\n');
+  const source = Array.from({ length: 200 }, (_, i) => `${i === 100 ? '>' : ' '} ${i} | line ${i} ${'x'.repeat(60)}`).join('\n');
+  const context = `# Instructions\n\n- Provide a snippet of code\n\n# Page snapshot\n\n\`\`\`yaml\n${links}\n- button "Place order"\n\`\`\`\n\n# Test source\n\n\`\`\`ts\n${source}\n\`\`\``;
+  const sent = await promptFor({ ...failure('orders', 'boom'), context });
+  expect(sent).toContain('link "Menu 0"');
+  expect(sent).toContain('button "Place order"');
+  expect(sent).toContain('> 100 | line 100');
+  expect(sent).not.toContain('Provide a snippet');
+});
+
+test('hides passwords', async () => {
+  process.env.SHOP_PASSWORD = 'S3cretPw';
+  try {
+    const context = '- textbox "Password" [active]: typed-by-hand\n- textbox "Name": Asha';
+    const sent = await promptFor({ ...failure('logs in', 'fill("S3cretPw")'), context });
+    expect(sent).toContain('fill("***")');
+    expect(sent).toContain('textbox "Password" [active]: ***');
+    expect(sent).toContain('textbox "Name": Asha');
+  } finally {
+    delete process.env.SHOP_PASSWORD;
+  }
 });
 
 test('rejects a reply with an unknown category', async () => {

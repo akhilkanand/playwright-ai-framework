@@ -4,6 +4,7 @@ test('adds todos in order', async ({ todoPage }) => {
   await todoPage.add('Buy milk', 'Walk the dog');
   await expect(todoPage.titles).toHaveText(['Buy milk', 'Walk the dog']);
   await expect(todoPage.count).toHaveText('2 items left');
+  await expect(todoPage.input).toBeEmpty();
 });
 
 test('completing a todo lowers the remaining count', async ({ todoPage }) => {
@@ -42,8 +43,10 @@ test('clears completed todos', async ({ todoPage }) => {
 });
 
 test('keeps todos after a reload', async ({ todoPage }) => {
-  await todoPage.add('Buy milk');
+  await todoPage.add('Buy milk', 'Walk the dog');
   await todoPage.complete('Buy milk');
   await todoPage.page.reload();
+  await expect(todoPage.titles).toHaveText(['Buy milk', 'Walk the dog']);
   await expect(todoPage.item('Buy milk')).toHaveClass(/completed/);
+  await expect(todoPage.item('Walk the dog')).not.toHaveClass(/completed/);
 });

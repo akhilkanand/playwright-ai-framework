@@ -55,20 +55,20 @@ On GitHub Actions, set the variables `AI_MODEL` and `AI_BASE_URL`, and the secre
 
 ## Design decisions
 
-- **AI never decides whether a test passes.** Assertions do. The AI only comments afterwards, and a run gives the same result if the AI is down.
+- **AI never decides whether a test passes.** Assertions do. The AI only comments afterwards, and a run gives the same result if the AI is down. All AI requests together get five minutes, so a slow model can't use up the CI job's time.
 - **One request per distinct error.** Fifty tests broken by one locator cost one request, not fifty.
-- **The page is sent as an accessibility tree, not a screenshot.** It is small, readable as text, and shows the roles and names that good locators use.
+- **The page is sent as an accessibility tree, not a screenshot.** It is small, readable as text, and shows the roles and names that good locators use. On very long pages the middle is left out.
 - **Replies are checked.** A reply that doesn't fit the expected format is dropped and the plain error is shown instead.
-- **Quotes are checked.** The model must copy its evidence from the test output. If the quote is not there, the report says so.
+- **Quotes are checked.** The model must copy its evidence from the text it was sent. If the quote is not there, or is too short to mean anything, the report says so. A real quote shows that the text exists, not that the conclusion is right.
 - **Suggestions are not applied automatically.** A test that quietly rewrites its own locators can hide a real bug.
 
-**Privacy:** error messages, page text and test source go to the endpoint you configure. Use a local model if your pages contain sensitive data.
+**Privacy:** error messages, page text, typed values and the source around the failing line go to the endpoint you configure. Two things are hidden first: values of environment variables whose name contains `PASS`, `SECRET`, `TOKEN` or `API_KEY`, and text in fields labelled "password". Passwords written directly in a test are not recognised. Use a local model if your pages contain sensitive data.
 
 ## Layout
 
 ```text
 tests/                     UI tests
-unit/                      tests for the triage logic, using a fake AI endpoint
+unit/                      tests for the triage and its reporter, using a fake AI endpoint
 demo/                      tests that fail on purpose
 src/pages/                 page objects
 src/fixtures.ts            test setup
