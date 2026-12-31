@@ -39,6 +39,13 @@ npm run demo:failures
 
 This works without AI: failures are still grouped, just not explained.
 
+## Use it for your app
+
+1. Copy `.env.example` to `.env` and set `BASE_URL`, ending in `/`. On GitHub Actions, set the variable `BASE_URL`.
+2. Replace `src/pages/todo-page.ts`, `src/fixtures.ts` and `tests/` with your own. Everything else stays.
+
+**Only the triage:** copy `client.ts`, `triage.ts` and `triage-reporter.ts` from `src/ai/` into your Playwright project and add `['./path/to/triage-reporter.ts']` to its reporters. If you type-check, turn on `allowImportingTsExtensions` and target ES2024.
+
 ## Turn on the AI
 
 Any OpenAI-compatible endpoint that supports JSON schema output works. With [Ollama](https://ollama.com) it runs on your own machine, with no API key:
@@ -55,20 +62,19 @@ On GitHub Actions, set the variables `AI_MODEL` and `AI_BASE_URL`, and the secre
 
 ## Design decisions
 
-- **AI never decides whether a test passes.** Assertions do. The AI only comments afterwards, and a run gives the same result if the AI is down.
+- **AI never decides whether a test passes.** Assertions do. The AI only comments afterwards, and a run gives the same result if the AI is down. All AI requests together get five minutes, so a slow model can't use up the CI job's time.
 - **One request per distinct error.** Fifty tests broken by one locator cost one request, not fifty.
-- **The page is sent as an accessibility tree, not a screenshot.** It is small, readable as text, and shows the roles and names that good locators use.
-- **Replies are checked.** A reply that doesn't fit the expected format is dropped and the plain error is shown instead.
-- **Quotes are checked.** The model must copy its evidence from the test output. If the quote is not there, the report says so.
+- **The page is sent as an accessibility tree, not a screenshot.** It is small, readable as text, and shows the roles and names that good locators use. On very long pages the middle is left out.
+- **Replies are checked.** A reply in the wrong format is dropped. The model must quote its evidence, and the report warns if the quote is not in the text it was sent. A real quote does not prove the conclusion is right.
 - **Suggestions are not applied automatically.** A test that quietly rewrites its own locators can hide a real bug.
 
-**Privacy:** error messages, page text and test source go to the endpoint you configure. Use a local model if your pages contain sensitive data.
+**Privacy:** error messages, page text, typed values and the source around the failing line go to the endpoint you configure. Two things are hidden first: values of environment variables whose name contains `PASS`, `SECRET`, `TOKEN` or `API_KEY`, and text in fields labelled "password". Passwords written directly in a test are not recognised. Use a local model if your pages contain sensitive data.
 
 ## Layout
 
 ```text
 tests/                     UI tests
-unit/                      tests for the triage logic, using a fake AI endpoint
+unit/                      tests for the triage and its reporter, using a fake AI endpoint
 demo/                      tests that fail on purpose
 src/pages/                 page objects
 src/fixtures.ts            test setup

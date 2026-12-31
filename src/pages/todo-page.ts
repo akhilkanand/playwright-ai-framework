@@ -2,12 +2,14 @@ import type { Locator, Page } from '@playwright/test';
 
 export class TodoPage {
   readonly page: Page;
+  readonly input: Locator;
   readonly items: Locator;
   readonly titles: Locator;
   readonly count: Locator;
 
   constructor(page: Page) {
     this.page = page;
+    this.input = page.getByPlaceholder('What needs to be done?');
     this.items = page.getByTestId('todo-item');
     this.titles = page.getByTestId('todo-title');
     this.count = page.getByTestId('todo-count');
@@ -18,10 +20,9 @@ export class TodoPage {
   }
 
   async add(...titles: string[]) {
-    const input = this.page.getByPlaceholder('What needs to be done?');
     for (const title of titles) {
-      await input.fill(title);
-      await input.press('Enter');
+      await this.input.fill(title);
+      await this.input.press('Enter');
     }
   }
 
